@@ -56,11 +56,17 @@ def string_to_features(string: str, force=False) -> [dict]:
 # returns the number of the boolean variable
 # that corresponds to the activation of that feature
 # (the next variable will be the existence of that feature)
-# pos: position in word (padding adjusted)
-# f: which feature
-# features: dictionary of features
-def feature_to_var(features:dict, pos:int, ftr:str) -> int:
-    return (len(features)*pos + features.keys().index(ftr))
+# features: dict of features
+# pos: position in word (including padding)
+# ftr: which feature
+# exist: 0 if the feature itself, 1 if it's the existence marker
+def feature_to_var(features:dict, pos:int, ftr:str, exist:int) -> int:
+    #assert exist is 0 or exist is 1
+    return (len(features)*pos + list(features.keys()).index(ftr)) + 1
+
+# sets a feature to True based on a variable
+def decode_feature(word:[tuple[dict,dict]], var:int):
+    pass
 
 # im a little worried about this function ngl.
 # not every feature combination needs to correspond to a character...
@@ -82,17 +88,47 @@ def features_to_string(word:[tuple[dict, dict]]) -> str:
 
 # appends clauses to the supplied word, encoding the maximality faithfulness
 # constraint (MAX)
-def encode_MAX(word:[tuple[dict, dict]], weight:int) -> None:
-    pass
+def encode_MAX(encoding: WCNF,
+               word:[tuple[dict, dict]], weight:int) -> None:
+    i = 0
+    for phn in word:
+        # src: https://stackoverflow.com/questions/1663807
+        for name, exists in zip(phn[1].keys(), phn[1].values()):
+            if exists is True:
+                encoding.append([feature_to_var(phn[1], i, name, 1)], weight=weight)
+        i = i + 1
+
 
 # encodes the dependent / don't epenthesize faithfulness constraint (DEP)
-def encode_DEP(word:[tuple[dict, dict]], weight:int) -> None:
-    pass
+def encode_DEP(encoding: WCNF,
+               word:[tuple[dict, dict]], weight:int) -> None:
+    i = 0
+    for phn in word:
+        # src: https://stackoverflow.com/questions/1663807
+        for name, exists in zip(phn[1].keys(), phn[1].values()):
+            if exists is False:
+                encoding.append([-feature_to_var(phn[1], i, name, 1)], weight=weight)
+        i = i + 1
 
 # encodes identical faithfulness constraint (IDENT F)
 # feature is the integer index of the feature in the dict
-def encode_IDENT(word:[tuple[dict, dict]], feature:int, weight:int) -> None:
-    pass
+def encode_IDENT(encoding: WCNF,
+                 word:[tuple[dict, dict]], ftr:str, weight:int) -> None:
+    i = 0
+    for phn in word:
+        # src: https://stackoverflow.com/questions/1663807
+        if phn[1][ftr] is True:
+            if phn[0][ftr] is True:
+                encoding.append([
+                    -feature_to_var(phn[1], i, ftr, 1),
+                    feature_to_var(phn[1], i, ftr, 0),
+                    ], weight=weight)
+            elif phn[0][ftr] is False:
+                encoding.append([
+                    -feature_to_var(phn[1], i, ftr, 1),
+                    -feature_to_var(phn[1], i, ftr, 0),
+                    ], weight=weight)
+        i = i + 1
 
 # -----------------------------------------------------------
 
@@ -108,14 +144,25 @@ word = string_to_features(word_string)
 print(word)
 print(f"Decoded string: {features_to_string(word)}")
 
-#encoding = WCNF()
+encoding = WCNF()
+print(type(encoding))
 
 # ranking: IDENT(ALL) >> MAX >> DEP
-#weight = 1
-#encode_DEP(word)
-#weight = 3
-#encode_MAX(word)
-#weight = 5
+encode_DEP(encoding, word, 1)
+encode_MAX(encoding, word, 3)
 
-#for f in len(word[0]):
-#    encode_IDENT(word, f)
+for ftr in word[0][0].keys():
+    encode_IDENT(encoding, word, ftr, 5)
+
+print("RESULTS ------------------")
+
+print(encoding)
+print("--------------------------")
+
+with RC2(encoding) as rc2:
+    i = 0
+    for m in rc2.enumerate():
+        print('model {0} has cost {1}'.format(m, rc2.cost))
+        i = i + 1
+        if i == 5:
+            break
