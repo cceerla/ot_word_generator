@@ -107,6 +107,8 @@ def features_to_string(word:[tuple[dict, dict]]) -> str:
                 out += "k"
     return out
 
+# FAITHFULNESS CONSTRAINTS ------------------------------------------------
+
 # appends clauses to the supplied word, encoding the maximality faithfulness
 # constraint (MAX)
 def encode_MAX(encoding: WCNF,
@@ -151,6 +153,27 @@ def encode_IDENT(encoding: WCNF,
                     ], weight=weight)
         i = i + 1
 
+# MARKEDNESS CONSTRAINTS ------------------------------------
+
+def encode_bad_neighbors(encoding: WCNF, word:[tuple[dict, dict]],
+                         ftr_l:str, val_l:bool, ftr_r:str, val_r:bool, weight:int):
+    for i in range(len(word)-1):
+        if word[i][1][ftr_l] is True and word[i][0][ftr_l] is val_l:
+            if word[i+1][1][ftr_r] is True and word[i+1][0][ftr_r] is val_r:
+                if val_l is True:
+                    l_sign = -1
+                else:
+                    l_sign = 1
+                if val_r is True:
+                    r_sign = -1
+                else:
+                    r_sign = 1
+                encoding.append([
+                    -feature_to_var(word[0][1], i,   ftr_l, 1),
+                    -feature_to_var(word[0][1], i+1, ftr_r, 1),
+                    l_sign * feature_to_var(word[0][1], i,   ftr_l, 0),
+                    r_sign * feature_to_var(word[0][1], i+1, ftr_r, 0),
+                    ], weight=weight)
 # -----------------------------------------------------------
 
 if len(sys.argv) < 2:
@@ -170,11 +193,14 @@ encoding = WCNF()
 print(type(encoding))
 
 # ranking: IDENT(ALL) >> MAX >> DEP
-encode_DEP(encoding, word, 1)
-encode_MAX(encoding, word, 3)
+encode_MAX(encoding, word, 1)
+encode_bad_neighbors(encoding, word,
+                     "vowel", False, "vowel", False, 3)
+
+encode_DEP(encoding, word, 5)
 
 for ftr in word[0][0].keys():
-    encode_IDENT(encoding, word, ftr, 5)
+    encode_IDENT(encoding, word, ftr, 10)
 
 print("RESULTS ------------------")
 
