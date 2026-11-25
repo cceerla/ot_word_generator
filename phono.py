@@ -6,13 +6,17 @@ from pysat.formula import WCNF
 
 # the number of slots added between each letter of the original IPA
 # these slots are used for epenthesis, dipthongs, etc.
-PADDING_SLOTS = 2
+PADDING_SLOTS = 0
 assert PADDING_SLOTS >= 0
 
 # GLOBAL STATE -----------------------------------
 ftr_ct = 0
 
 # END DEFINES ------------------------------------
+
+def empty_phon() -> tuple[dict,dict]:
+    return ({"vowel": False, "alveolar": False,},
+            {"vowel": False, "alveolar": False,}, )
 
 # NOTE ABOUT STRINGTOFEATURES
 # i'm thinking of an implementation that uses a .csv file as the input/output
@@ -28,11 +32,9 @@ ftr_ct = 0
 # --force skips bad characters instead of erroring when
 # they're encountered
 def string_to_features(string: str, force=False) -> [dict]:
-    empty_ftr = ({"vowel": None, "alveolar": None,},
-                 {"vowel": False, "alveolar": False,}, )
     word = []
     for e in range(PADDING_SLOTS):
-        word.append((dict(empty_ftr[0]), dict(empty_ftr[1])))
+        word.append(empty_phon())
     ftr_ct = 2 * 2 # (2 features, * 2 for activation + existence)
     for c in string:
         if c == 'k':
@@ -50,7 +52,7 @@ def string_to_features(string: str, force=False) -> [dict]:
             else:
                 raise Exception(f"unsupported input character: {c}")
         for e in range(PADDING_SLOTS):
-            word.append((dict(empty_ftr[0]), dict(empty_ftr[1])))
+            word.append(empty_phon())
     return word
 
 # returns the number of the boolean variable
@@ -62,11 +64,30 @@ def string_to_features(string: str, force=False) -> [dict]:
 # exist: 0 if the feature itself, 1 if it's the existence marker
 def feature_to_var(features:dict, pos:int, ftr:str, exist:int) -> int:
     #assert exist is 0 or exist is 1
-    return (len(features)*pos + list(features.keys()).index(ftr)) + 1
+    # total features*2 (for 2 lists, active + exists) * position
+    # + 2 * index of feature (again, each feature occurs twice, once for each list)
+    # + exist (offset for whether its activation or existence list) +
+    # 1 (since variables are 1-indexed, not 0-indexed)
+    print(f"f2v: {len(features)}*{pos}*2 + 2*{list(features.keys()).index(ftr)} + {exist} + 1")
+    return (len(features)*pos*2 + list(features.keys()).index(ftr)*2 + exist + 1)
 
 # sets a feature to True based on a variable
 def decode_feature(word:[tuple[dict,dict]], var:int):
-    pass
+    var_cpy = var
+    default = empty_phon()
+    if (var < 0):
+        setting = False
+        var = var * -1
+    else:
+        setting = True
+    var = var - 1 # offset for 1-indexing
+    pos = var // (len(word[0]) * 2)
+    var = var - (pos * len(word[0])*2)
+    exist = var % 2
+    var = var - exist
+    ftr = var // 2
+    #word[pos][exist][ftr] = setting
+    print((var_cpy, pos, ftr, exist))
 
 # im a little worried about this function ngl.
 # not every feature combination needs to correspond to a character...
@@ -143,6 +164,7 @@ print(f"Input string: {word_string}")
 word = string_to_features(word_string)
 print(word)
 print(f"Decoded string: {features_to_string(word)}")
+wordlen = len(word)
 
 encoding = WCNF()
 print(type(encoding))
@@ -158,11 +180,18 @@ print("RESULTS ------------------")
 
 print(encoding)
 print("--------------------------")
+retword = []
+for i in range(wordlen):
+    retword.append(empty_phon())
 
 with RC2(encoding) as rc2:
     i = 0
     for m in rc2.enumerate():
-        print('model {0} has cost {1}'.format(m, rc2.cost))
+        print(f"cost: {rc2.cost}")
+        for var in m:
+            if var > 0:
+                decode_feature(retword, var)
         i = i + 1
-        if i == 5:
+        if i == 1:
             break
+#print(retword)
