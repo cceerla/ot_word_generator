@@ -86,7 +86,13 @@ def decode_feature(word:[tuple[dict,dict]], var:int):
     exist = var % 2
     var = var - exist
     ftr = var // 2
-    #word[pos][exist][ftr] = setting
+    # totally hard coded. this is a rats nest
+    if ftr is 0:
+        ftr_string = "vowel"
+    else:
+        ftr_string = "alveolar"
+    word[pos][exist][ftr_string] = setting
+
     print((var_cpy, pos, ftr, exist))
 
 # im a little worried about this function ngl.
@@ -157,23 +163,32 @@ def encode_IDENT(encoding: WCNF,
 
 def encode_bad_neighbors(encoding: WCNF, word:[tuple[dict, dict]],
                          ftr_l:str, val_l:bool, ftr_r:str, val_r:bool, weight:int):
-    for i in range(len(word)-1):
-        if word[i][1][ftr_l] is True and word[i][0][ftr_l] is val_l:
-            if word[i+1][1][ftr_r] is True and word[i+1][0][ftr_r] is val_r:
-                if val_l is True:
-                    l_sign = -1
-                else:
-                    l_sign = 1
-                if val_r is True:
-                    r_sign = -1
-                else:
-                    r_sign = 1
-                encoding.append([
-                    -feature_to_var(word[0][1], i,   ftr_l, 1),
-                    -feature_to_var(word[0][1], i+1, ftr_r, 1),
-                    l_sign * feature_to_var(word[0][1], i,   ftr_l, 0),
-                    r_sign * feature_to_var(word[0][1], i+1, ftr_r, 0),
-                    ], weight=weight)
+    for i in range(len(word)-1): # -1 since we need room for j to come after
+        for j in range(i, len(word)):
+            if word[i][1][ftr_l] is True and word[i][0][ftr_l] is val_l:
+                if word[j][1][ftr_r] is True and word[j][0][ftr_r] is val_r:
+                    if val_l is True:
+                        l_sign = -1
+                    else:
+                        l_sign = 1
+                    if val_r is True:
+                        r_sign = -1
+                    else:
+                        r_sign = 1
+                    clause = [
+                        -feature_to_var(word[0][1], i,   ftr_l, 1),
+                        -feature_to_var(word[0][1], j, ftr_r, 1),
+                        l_sign * feature_to_var(word[0][1], i,   ftr_l, 0),
+                        r_sign * feature_to_var(word[0][1], j, ftr_r, 0),
+                        ]
+                    for k in range(i+1, j):
+                        clause.append(
+                            feature_to_var(word[0][1], k, ftr_l, 1)
+                            )
+                        clause.append(
+                            feature_to_var(word[0][1], k, ftr_r, 1)
+                            )
+                    encoding.append(clause, weight=weight)
 # -----------------------------------------------------------
 
 if len(sys.argv) < 2:
@@ -220,4 +235,4 @@ with RC2(encoding) as rc2:
         i = i + 1
         if i == 1:
             break
-#print(retword)
+print(features_to_string(retword))
