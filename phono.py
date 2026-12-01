@@ -6,7 +6,7 @@ from pysat.formula import WCNF
 
 # the number of slots added between each letter of the original IPA
 # these slots are used for epenthesis, dipthongs, etc.
-PADDING_SLOTS = 0
+PADDING_SLOTS = 1
 assert PADDING_SLOTS >= 0
 
 # GLOBAL STATE -----------------------------------
@@ -93,7 +93,7 @@ def decode_feature(word:[tuple[dict,dict]], var:int):
         ftr_string = "alveolar"
     word[pos][exist][ftr_string] = setting
 
-    print((var_cpy, pos, ftr, exist))
+    #print((var_cpy, pos, ftr, exist))
 
 # im a little worried about this function ngl.
 # not every feature combination needs to correspond to a character...
@@ -164,7 +164,7 @@ def encode_IDENT(encoding: WCNF,
 def encode_bad_neighbors(encoding: WCNF, word:[tuple[dict, dict]],
                          ftr_l:str, val_l:bool, ftr_r:str, val_r:bool, weight:int):
     for i in range(len(word)-1): # -1 since we need room for j to come after
-        for j in range(i, len(word)):
+        for j in range(i+1, len(word)):
             if word[i][1][ftr_l] is True and word[i][0][ftr_l] is val_l:
                 if word[j][1][ftr_r] is True and word[j][0][ftr_r] is val_r:
                     if val_l is True:
@@ -207,12 +207,12 @@ wordlen = len(word)
 encoding = WCNF()
 print(type(encoding))
 
-# ranking: IDENT(ALL) >> MAX >> DEP
-encode_MAX(encoding, word, 1)
+# ranking: IDENT(ALL) >> DEP >> MAX
+encode_MAX(encoding, word, 5)
 encode_bad_neighbors(encoding, word,
                      "vowel", False, "vowel", False, 3)
 
-encode_DEP(encoding, word, 5)
+encode_DEP(encoding, word, 1)
 
 for ftr in word[0][0].keys():
     encode_IDENT(encoding, word, ftr, 10)
@@ -231,8 +231,10 @@ with RC2(encoding) as rc2:
         print(f"cost: {rc2.cost}")
         for var in m:
             if var > 0:
+                print(var, end=", ")
                 decode_feature(retword, var)
         i = i + 1
         if i == 1:
             break
+print(retword)
 print(features_to_string(retword))
