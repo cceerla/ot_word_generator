@@ -88,7 +88,7 @@ def decode_feature(word:[tuple[dict,dict]], var:int):
     var = var - exist
     ftr = var // 2
     # totally hard coded. this is a rats nest
-    if ftr is 0:
+    if ftr == 0:
         ftr_string = "vowel"
     else:
         ftr_string = "alveolar"
