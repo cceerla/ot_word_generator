@@ -1,7 +1,6 @@
 import sys
 from pysat.examples.rc2 import RC2
 from pysat.formula import WCNF
-import phoneme as pn
 
 # CONFIGURABLES ----------------------------------
 
@@ -209,11 +208,11 @@ encoding = WCNF()
 print(type(encoding))
 
 # ranking: IDENT(ALL) >> DEP >> MAX
-encode_MAX(encoding, word, 5)
+encode_MAX(encoding, word, 1)
 encode_bad_neighbors(encoding, word,
                      "vowel", False, "vowel", False, 3)
 
-encode_DEP(encoding, word, 1)
+encode_DEP(encoding, word, 5)
 
 for ftr in word[0][0].keys():
     encode_IDENT(encoding, word, ftr, 10)
@@ -240,5 +239,5 @@ with RC2(encoding) as rc2:
 print(retword)
 print(features_to_string(retword))
 
-pn.setup("toy1")
-print(pn.ftr)
+#pn.setup("toy1")
+#print(pn.ftr)
