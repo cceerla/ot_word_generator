@@ -3,7 +3,13 @@ from pysat.examples.rc2 import RC2
 from pysat.formula import WCNF
 import word as wd
 
+# starting weight
 weight = 1
+# multiplier between weights
+# aka the number of conflicts of a lower tier that will be needed to
+# overwhelm the next tier up. the weight is exponential wrt this
+# but the bigger it is the safer you are from breaching the total domination
+wgt_mult = 4
 
 # -----------------------------------------------------------------
 # HELPERS
@@ -30,28 +36,31 @@ def varsign(v:bool) -> int:
     else:
         return 1
 
-def append_bad_seg(clause:list[int], s:int, ftrs:list[str], vals:list[bool]):
+# oopsy daisy! this function cant work for a slew of preceding features
+# because those need to all be separate clauses :)
+# i iterates from 0-s
+# s is the index of the segment-- should loop thru every value
+def append_bad_seg(clause:list[int], i: int, s:int, ftrs:list[str], vals:list[bool]):
     clause.append(-wd.ftrn_to_var(s, wd.FtrType.SEG, 0))
-    # for each location to the left of the bad seg
-    for i in range(s+1):
-        ftrns = map(ftr_to_num, ftrs)
-        # for each feature (+ corr value) we care about
-        for f, vs in zip(ftrns, map(varsign, vals)):
-            # satisfied if NOT the bad feature
-            clause.append(vs * wd.ftrn_to_var(i, wd.FtrType.ACT, f))
-            # satisfied if no autoseg there
-            clause.append(-wd.ftrn_to_var(i, wd.FtrType.XST, f))
-        # also satisfied (veiled) if theres another autoseg in the way
-        indirect_neighbors(clause, i, s, wd.FtrType.XST, ftrns)
-#    for f, ftr, val in zip(range(wd.num_ftrs), ftrs, vals):
-#        s_f = -1 if val else 1
+    ftrns = list(map(ftr_to_num, ftrs))
+    print(f"appending i,s {i},{s} w {list(ftrns)}")
+    # note: i is provided for us, since each i needs to be part of a new clause
+    # for each feature (+ corr value) we care about
+    for f, vs in zip(ftrns, map(varsign, vals)):
+        # satisfied if NOT the bad feature
+        clause.append(vs * wd.ftrn_to_var(i, wd.FtrType.ACT, f))
+        # satisfied if no autoseg there
+        clause.append(-wd.ftrn_to_var(i, wd.FtrType.XST, f))
+    # also satisfied (veiled) if theres another autoseg in the way
+    print(f"neighborveil inside append_bad_seg w/ {i}, {s+1}, XST, {list(ftrns)}")
+    indirect_neighbors(clause, i, s+1, wd.FtrType.XST, ftrns)
 
 # -----------------------------------------------------------------
 # MISC
 # -----------------------------------------------------------------
 def get_next_weight():
     global weight
-    weight = weight * 2
+    weight = weight * wgt_mult
     return weight
 
 # -----------------------------------------------------------------
@@ -142,13 +151,22 @@ def encode_bad_neighbors_s(
     ftr_r:str, val_r:bool,
     weight:int) -> None:
     
-    for i in range(len(word.act) - 1):
-        for j in range(i+1, len(word.act)):
-            clause = []
-            append_bad_seg(clause, i, [ftr_l], [val_l])
-            indirect_neighbors(clause, i, j, wd.FtrType.SEG, [0])
-            append_bad_seg(clause, j, [ftr_r], [val_r])
-            encoding.append(clause, weight=weight)
+    for l in range(len(word.act) - 1):
+        for r in range(l+1, len(word.act)):
+            for i in range(l+1):
+                for j in range(r+1):
+                    clause = []
+                    print(f"bad seg l {l} with autoseg i {i}")
+                    append_bad_seg(clause, i, l, [ftr_l], [val_l])
+                    print(clause)
+                    indirect_neighbors(clause, l, r, wd.FtrType.SEG, [0])
+                    print("bad neighbors")
+                    print(clause)
+                    print(f"bad seg r {r} with autoseg j {j}")
+                    append_bad_seg(clause, j, r, [ftr_r], [val_r])
+                    encoding.append(clause, weight=weight)
+                    print(clause)
+                    print("------------------------------------------------------------")
 
 def encode_bad_triple_s(
     encoding: WCNF, word:wd.Word,

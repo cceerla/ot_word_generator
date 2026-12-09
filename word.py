@@ -89,7 +89,6 @@ class Word:
         self.act = [] # list of lists of bools
         self.xst = [] # same
         self.seg = [] # list of bools
-        print(f"start: {self.act}, {self.xst}, {self.seg}")
 
         if (string != ""):
             # front padding
@@ -109,12 +108,12 @@ class Word:
                     self.xst.append([False] * num_ftrs)
                     self.seg.append(False)
         elif len(var) > 0:
-            num_segs = max(var) // phon_offset + 1
-            print(f"ns: {num_segs}")
+            absvar = list(map(abs,var))
+            num_segs = max(absvar) // phon_offset + 1
             for i in range(num_segs):
                 self.act.append(list([False] * num_ftrs))
                 self.xst.append(list([False] * num_ftrs))
-                self.seg.append([False])
+                self.seg.append(False)
             for v in var:
                 self.set_ftr_from_var(v)
     
@@ -123,11 +122,20 @@ class Word:
         for a, x, s in zip(self.act, self.xst, self.seg):
             string = (string + str(s) + "\n" 
                 + str(a) + "\n" 
-                + str(x) + "\n // \n")
+                + str(x) + "\n -- \n")
         return string
 
     def __str__(self):
-        return self.__repr__()
+        seq = ""
+        feature_state = list([False] * num_ftrs)
+        for i, act, xst, seg in zip(range(len(self.act)), self.act, self.xst, self.seg):
+            for j, x in zip(range(num_ftrs), xst):
+                if x:
+                    feature_state[j] = act[j]
+            if seg:
+                seq = seq + list(act_of.keys())[list(act_of.values()).index(feature_state)]
+        #return seq
+        return seq + "\n" + self.__repr__()
 
     def set_ftr_from_var(self, var:int) -> None:
         if var > 0:
